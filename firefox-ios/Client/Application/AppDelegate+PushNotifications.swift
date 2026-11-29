@@ -183,7 +183,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             dataDict?["roomToken"] != nil {
             AgentNotiFeature.shared.handleIncomingNotification(userInfo: userInfo)
             if eventType.caseInsensitiveCompare("call") == .orderedSame {
-                completionHandler([.list, .banner])
+                completionHandler([])
             } else {
                 completionHandler([.list, .banner, .sound])
             }

@@ -210,6 +210,13 @@ final class DinoAIModalViewController: UIViewController, WKNavigationDelegate, W
         loadInitialURLIfNeeded()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if webView.url == nil || webView.url?.path.lowercased().contains("login") == true {
+            webView.load(URLRequest(url: Self.aiURL))
+        }
+    }
+
     private func setupHeader() {
         headerView.backgroundColor = UIColor(red: 30 / 255, green: 32 / 255, blue: 48 / 255, alpha: 1)
         headerView.translatesAutoresizingMaskIntoConstraints = false
@@ -347,7 +354,7 @@ final class DinoAIModalViewController: UIViewController, WKNavigationDelegate, W
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         guard let url = navigationAction.request.url else { return nil }
-        if url.host?.hasSuffix("ai.dino.top") == true {
+        if url.host?.hasSuffix("dino.top") == true {
             webView.load(navigationAction.request)
         } else {
             dismiss(animated: true) { [weak self] in

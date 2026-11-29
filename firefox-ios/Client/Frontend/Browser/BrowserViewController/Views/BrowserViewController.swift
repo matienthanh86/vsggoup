@@ -1544,6 +1544,9 @@ class BrowserViewController: UIViewController,
         browserDelegate?.browserHasLoaded()
         AppEventQueue.signal(event: .browserIsReady)
 
+        view.bringSubviewToFront(floatingAIButton)
+        floatingAIButton.repositionInSuperviewIfNeeded()
+
         logCurrentNimbusExperimentsState()
     }
 

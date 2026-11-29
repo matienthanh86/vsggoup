@@ -42,7 +42,7 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         callerName: String,
         callKey: String,
         callUrl: String,
-        hasVideo: Bool = false,
+        hasVideo: Bool = true,
         completion: (@Sendable (Bool) -> Void)? = nil
     ) {
         let uuid: UUID = {
@@ -100,6 +100,19 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         currentCallerName = nil
     }
 
+    /// Kết thúc CallKit sau khi app đã mở khóa/foreground và mở tab cuộc gọi trong trình duyệt
+    public func endCallAfterOpeningInBrowser() {
+        guard currentCallUUID != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, let uuid = self.currentCallUUID else { return }
+            self.provider?.reportCall(with: uuid, endedAt: Date(), reason: .answeredElsewhere)
+            self.currentCallUUID = nil
+            self.currentCallKey = nil
+            self.currentCallUrl = nil
+            self.currentCallerName = nil
+        }
+    }
+
     // MARK: - CXProviderDelegate
 
     public func providerDidReset(_ provider: CXProvider) {
@@ -125,6 +138,14 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
 
         // Tắt màn hình cuộc gọi custom nếu đang hiện
         IncomingCallViewController.activeInstance?.dismiss(animated: false)
+
+        // Nếu máy đang khóa/chưa active, đổi tên hiển thị để nhắc user mở khóa vào cuộc gọi
+        if UIApplication.shared.applicationState != .active {
+            let update = CXCallUpdate()
+            update.localizedCallerName = "Mở khóa iPhone để vào cuộc gọi"
+            update.hasVideo = true
+            provider.reportCall(with: action.callUUID, updated: update)
+        }
 
         // Mở browser và focus vào tab cuộc gọi dino.top
         if !targetUrl.isEmpty {
