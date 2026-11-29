@@ -6,6 +6,7 @@ import Foundation
 import CallKit
 import AVFoundation
 import UIKit
+import UserNotifications
 
 public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unchecked Sendable {
     public static let shared = AgentNotiCallKitManager()
@@ -17,6 +18,7 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
     public private(set) var currentCallKey: String?
     public private(set) var currentCallUrl: String?
     public private(set) var currentCallerName: String?
+    private var unlockTimeoutWorkItem: DispatchWorkItem?
 
     private override init() {
         super.init()
@@ -86,6 +88,33 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         }
     }
 
+    private func clearCurrentCallState() {
+        unlockTimeoutWorkItem?.cancel()
+        unlockTimeoutWorkItem = nil
+        currentCallUUID = nil
+        currentCallKey = nil
+        currentCallUrl = nil
+        currentCallerName = nil
+    }
+
+    private func sendUnlockToJoinReminderNotification(callerName: String, callKey: String, targetUrl: String) {
+        let content = UNMutableNotificationContent()
+        content.title = callerName.isEmpty ? "VSG Group" : callerName
+        content.body = "Bạn chưa join vào cuộc gọi, vui lòng mở khoá để tham gia vào cuộc gọi"
+        content.sound = .default
+        content.userInfo = [
+            "eventType": "call",
+            "callId": callKey,
+            "roomToken": callKey,
+            "targetUrl": targetUrl
+        ]
+
+        let identifier = "dino_call_unlock_reminder_\(callKey.isEmpty ? UUID().uuidString : callKey)"
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
+    }
+
     /// Báo cho iOS ngắt cuộc gọi khi bên kia dập máy (call_cancel / call_end / timeout)
     public func reportCallEnded(callKey: String? = nil, reason: CXCallEndedReason = .remoteEnded) {
         guard let uuid = currentCallUUID else { return }
@@ -94,32 +123,25 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         }
 
         provider?.reportCall(with: uuid, endedAt: Date(), reason: reason)
-        currentCallUUID = nil
-        currentCallKey = nil
-        currentCallUrl = nil
-        currentCallerName = nil
+        clearCurrentCallState()
     }
 
     /// Kết thúc CallKit sau khi app đã mở khóa/foreground và mở tab cuộc gọi trong trình duyệt
     public func endCallAfterOpeningInBrowser() {
+        unlockTimeoutWorkItem?.cancel()
+        unlockTimeoutWorkItem = nil
         guard currentCallUUID != nil else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self, let uuid = self.currentCallUUID else { return }
             self.provider?.reportCall(with: uuid, endedAt: Date(), reason: .answeredElsewhere)
-            self.currentCallUUID = nil
-            self.currentCallKey = nil
-            self.currentCallUrl = nil
-            self.currentCallerName = nil
+            self.clearCurrentCallState()
         }
     }
 
     // MARK: - CXProviderDelegate
 
     public func providerDidReset(_ provider: CXProvider) {
-        currentCallUUID = nil
-        currentCallKey = nil
-        currentCallUrl = nil
-        currentCallerName = nil
+        clearCurrentCallState()
         AgentNotiAudioPlayer.shared.stopCallRingtone()
     }
 
@@ -131,6 +153,7 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
 
         let targetUrl = currentCallUrl ?? ""
         let key = currentCallKey ?? ""
+        let caller = currentCallerName ?? ""
 
         if !key.isEmpty {
             AgentNotiFeature.shared.removeDeliveredCallNotification(callKey: key)
@@ -139,12 +162,30 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         // Tắt màn hình cuộc gọi custom nếu đang hiện
         IncomingCallViewController.activeInstance?.dismiss(animated: false)
 
-        // Nếu máy đang khóa/chưa active, đổi tên hiển thị để nhắc user mở khóa vào cuộc gọi
+        // Nếu máy đang khóa/chưa active, nhắc user mở khóa; sau 5.5s vẫn chưa mở khóa thì tắt CallKit và gửi thông báo nhắc
         if UIApplication.shared.applicationState != .active {
             let update = CXCallUpdate()
             update.localizedCallerName = "Mở khóa iPhone để vào cuộc gọi"
             update.hasVideo = true
             provider.reportCall(with: action.callUUID, updated: update)
+
+            unlockTimeoutWorkItem?.cancel()
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self,
+                      self.currentCallUUID == action.callUUID,
+                      UIApplication.shared.applicationState != .active else {
+                    return
+                }
+                self.provider?.reportCall(with: action.callUUID, endedAt: Date(), reason: .unanswered)
+                self.clearCurrentCallState()
+                self.sendUnlockToJoinReminderNotification(
+                    callerName: caller,
+                    callKey: key,
+                    targetUrl: targetUrl
+                )
+            }
+            unlockTimeoutWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.5, execute: workItem)
         }
 
         // Mở browser và focus vào tab cuộc gọi dino.top
@@ -167,11 +208,7 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         }
 
         IncomingCallViewController.activeInstance?.dismiss(animated: false)
-
-        currentCallUUID = nil
-        currentCallKey = nil
-        currentCallUrl = nil
-        currentCallerName = nil
+        clearCurrentCallState()
     }
 
     public func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
