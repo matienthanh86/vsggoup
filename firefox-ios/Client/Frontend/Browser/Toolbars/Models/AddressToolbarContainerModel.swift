@@ -42,6 +42,17 @@ final class AddressToolbarContainerModel: Equatable {
     let isAccessoryViewVisible: Bool
     let isSearchTermInAddressBarEnabled: Bool
 
+    private static let vsgAppIcon: UIImage? = {
+        if let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
+           let primaryIcon = icons["CFBundlePrimaryIcon"] as? [String: Any],
+           let iconFiles = primaryIcon["CFBundleIconFiles"] as? [String],
+           let lastIcon = iconFiles.last,
+           let image = UIImage(named: lastIcon) {
+            return image
+        }
+        return UIImage(named: "AppIcon")
+    }()
+
     let windowUUID: UUID
     private let longPressMenuProvider: LongPressMenuProvider
 
@@ -73,7 +84,7 @@ final class AddressToolbarContainerModel: Equatable {
             lockIconButtonA11yLabel: .AddressToolbar.PrivacyAndSecuritySettingsA11yLabel,
             urlTextFieldPlaceholder: .AddressToolbar.LocationPlaceholder,
             urlTextFieldA11yId: AccessibilityIdentifiers.Browser.AddressToolbar.searchTextField,
-            searchEngineImage: searchEngineImage,
+            searchEngineImage: Self.vsgAppIcon ?? searchEngineImage,
             lockIconImageName: lockIconImageName,
             lockIconNeedsTheming: lockIconNeedsTheming,
             safeListedURLImageName: safeListedURLImageName,
@@ -163,7 +174,7 @@ final class AddressToolbarContainerModel: Equatable {
             lockIconButtonA11yLabel: "",
             urlTextFieldPlaceholder: .AddressToolbar.LocationPlaceholder,
             urlTextFieldA11yId: "",
-            searchEngineImage: nil,
+            searchEngineImage: Self.vsgAppIcon,
             lockIconImageName: lockIconImageName,
             lockIconNeedsTheming: lockIconNeedsTheming,
             safeListedURLImageName: safeListedURLImageName,
