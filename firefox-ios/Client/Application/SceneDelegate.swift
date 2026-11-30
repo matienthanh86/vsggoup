@@ -231,19 +231,9 @@ class SceneDelegate: UIResponder,
 
         let urlString = url.absoluteString
         if urlString.range(of: "param=callNoti", options: .caseInsensitive) != nil {
-            let decodedUrl = urlString.removingPercentEncoding ?? urlString
-            let pattern = #"(?:[?&]path=call/|/call/|[?&]roomToken=|[?&]callId=)([a-zA-Z0-9_-]+)"#
-            if let regex = try? NSRegularExpression(pattern: pattern, options: []),
-               let match = regex.firstMatch(in: decodedUrl, range: NSRange(decodedUrl.startIndex..., in: decodedUrl)),
-               let tokenRange = Range(match.range(at: 1), in: decodedUrl) {
-                let roomToken = String(decodedUrl[tokenRange])
-                if !roomToken.isEmpty,
-                   let cloudCallUrl = URL(string: "https://cloud.dino.top/index.php/call/\(roomToken)?call=1&isPopupCall=1") {
-                    handle(route: .search(url: cloudCallUrl, isPrivate: false))
-                    AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
-                    return
-                }
-            }
+            handle(route: .search(url: url, isPrivate: false))
+            AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
+            return
         }
 
         let windowManager: WindowManager = AppContainer.shared.resolve()

@@ -47,6 +47,11 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         hasVideo: Bool = true,
         completion: (@Sendable (Bool) -> Void)? = nil
     ) {
+        if !callKey.isEmpty && currentCallKey == callKey && currentCallUUID != nil {
+            completion?(true)
+            return
+        }
+
         let uuid: UUID = {
             if !callKey.isEmpty, let u = UUID(uuidString: callKey) {
                 return u
