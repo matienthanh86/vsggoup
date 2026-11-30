@@ -126,15 +126,16 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         clearCurrentCallState()
     }
 
-    /// Kết thúc CallKit sau khi app đã mở khóa/foreground và mở tab cuộc gọi trong trình duyệt
-    public func endCallAfterOpeningInBrowser() {
+    /// Hủy timer 5.5s và khôi phục tên người gọi khi user đã mở khóa vào tab cuộc gọi, giữ CallKit hoạt động để hiển thị trạng thái đang gọi
+    public func markCallOpenedInBrowser() {
         unlockTimeoutWorkItem?.cancel()
         unlockTimeoutWorkItem = nil
-        guard currentCallUUID != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-            guard let self, let uuid = self.currentCallUUID else { return }
-            self.provider?.reportCall(with: uuid, endedAt: Date(), reason: .answeredElsewhere)
-            self.clearCurrentCallState()
+        guard let uuid = currentCallUUID else { return }
+        if let callerName = currentCallerName, !callerName.isEmpty {
+            let update = CXCallUpdate()
+            update.localizedCallerName = callerName
+            update.hasVideo = true
+            provider?.reportCall(with: uuid, updated: update)
         }
     }
 

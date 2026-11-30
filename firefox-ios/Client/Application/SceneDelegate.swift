@@ -240,7 +240,7 @@ class SceneDelegate: UIResponder,
                 if !roomToken.isEmpty,
                    let cloudCallUrl = URL(string: "https://cloud.dino.top/index.php/call/\(roomToken)?call=1&isPopupCall=1") {
                     handle(route: .search(url: cloudCallUrl, isPrivate: false))
-                    AgentNotiCallKitManager.shared.endCallAfterOpeningInBrowser()
+                    AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
                     return
                 }
             }
