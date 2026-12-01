@@ -236,13 +236,17 @@ class SceneDelegate: UIResponder,
         let tabManagers = windowManager.allWindowTabManagers()
         for tm in tabManagers {
             if let existingTab = tm.tabs.first(where: {
-                guard let host = $0.url?.host?.lowercased() else { return false }
-                return host.contains("dino.top") && !host.contains("cloud.dino.top")
+                guard let tabUrl = $0.url,
+                      let host = tabUrl.host?.lowercased() else { return false }
+                let isCloudCallTab = host.contains("cloud.dino.top") || tabUrl.path.lowercased().hasPrefix("/cloud")
+                return host.contains("dino.top") && !isCloudCallTab
             }) {
                 tm.selectTab(existingTab, previous: tm.selectedTab, immediatePreservation: true)
                 _ = existingTab.loadRequest(URLRequest(url: url))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    _ = existingTab.loadRequest(URLRequest(url: url))
+                if !isCallNoti {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        _ = existingTab.loadRequest(URLRequest(url: url))
+                    }
                 }
                 if isCallNoti {
                     AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
