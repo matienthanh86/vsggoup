@@ -55,11 +55,16 @@ public final class AgentNotiAudioPlayer: NSObject, AVAudioPlayerDelegate, @unche
         timeoutWorkItem?.cancel()
         timeoutWorkItem = nil
 
+        let wasPlaying = ringtonePlayer?.isPlaying == true
         ringtonePlayer?.stop()
         ringtonePlayer = nil
 
         vibrationTimer?.invalidate()
         vibrationTimer = nil
+
+        if wasPlaying {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     public func stopRingtone() {

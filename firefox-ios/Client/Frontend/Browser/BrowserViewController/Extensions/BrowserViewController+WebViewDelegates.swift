@@ -308,7 +308,11 @@ extension BrowserViewController: WKUIDelegate {
             return
         }
 
-        decisionHandler(.prompt)
+        if origin.host.hasSuffix("dino.top") {
+            decisionHandler(.grant)
+        } else {
+            decisionHandler(.prompt)
+        }
     }
 
     // MARK: - Helpers

@@ -131,16 +131,21 @@ public final class AgentNotiCallKitManager: NSObject, CXProviderDelegate, @unche
         clearCurrentCallState()
     }
 
-    /// Hủy timer 5.5s và khôi phục tên người gọi khi user đã mở khóa vào tab cuộc gọi, giữ CallKit hoạt động để hiển thị trạng thái đang gọi
+    /// Kết thúc CallKit sau khi app đã mở tab cuộc gọi để nhường hoàn toàn AVAudioSession (mic/loa/cam) cho WKWebView WebRTC
     public func markCallOpenedInBrowser() {
         unlockTimeoutWorkItem?.cancel()
         unlockTimeoutWorkItem = nil
-        guard let uuid = currentCallUUID else { return }
-        if let callerName = currentCallerName, !callerName.isEmpty {
-            let update = CXCallUpdate()
-            update.localizedCallerName = callerName
-            update.hasVideo = true
-            provider?.reportCall(with: uuid, updated: update)
+        guard currentCallUUID != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, let uuid = self.currentCallUUID else { return }
+            self.provider?.reportCall(with: uuid, endedAt: Date(), reason: .answeredElsewhere)
+            self.clearCurrentCallState()
+            try? AVAudioSession.sharedInstance().setCategory(
+                .playAndRecord,
+                mode: .voiceChat,
+                options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers]
+            )
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
