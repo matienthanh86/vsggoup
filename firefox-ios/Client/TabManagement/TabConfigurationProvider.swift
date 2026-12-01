@@ -50,7 +50,7 @@ class TabConfigurationProvider {
     }
 
     private func configuration(from profile: Profile, isPrivate: Bool) -> WKEngineConfiguration {
-        let blockPopups = profile.prefs.boolForKey(PrefsKeys.KeyBlockPopups) ?? true
+        let blockPopups = profile.prefs.boolForKey(PrefsKeys.KeyBlockPopups) ?? false
         let autoPlay = AutoplayAccessors.getMediaTypesRequiringUserActionForPlayback(profile.prefs)
         let parameters = WKWebViewParameters(
             blockPopups: blockPopups,

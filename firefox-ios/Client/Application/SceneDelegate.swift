@@ -230,26 +230,31 @@ class SceneDelegate: UIResponder,
         )
 
         let urlString = url.absoluteString
-        if urlString.range(of: "param=callNoti", options: .caseInsensitive) != nil {
-            handle(route: .search(url: url, isPrivate: false))
-            AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
-            return
-        }
+        let isCallNoti = urlString.range(of: "param=callNoti", options: .caseInsensitive) != nil
 
         let windowManager: WindowManager = AppContainer.shared.resolve()
         let tabManagers = windowManager.allWindowTabManagers()
         for tm in tabManagers {
             if let existingTab = tm.tabs.first(where: {
                 guard let host = $0.url?.host?.lowercased() else { return false }
-                return host.contains("dino.top")
+                return host.contains("dino.top") && !host.contains("cloud.dino.top")
             }) {
                 tm.selectTab(existingTab, previous: tm.selectedTab, immediatePreservation: true)
                 _ = existingTab.loadRequest(URLRequest(url: url))
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     _ = existingTab.loadRequest(URLRequest(url: url))
                 }
+                if isCallNoti {
+                    AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
+                }
                 return
             }
+        }
+
+        if isCallNoti {
+            handle(route: .search(url: url, isPrivate: false))
+            AgentNotiCallKitManager.shared.markCallOpenedInBrowser()
+            return
         }
 
         // Before processing the incoming URL, check if it is a widget that is opening a tab via UUID.
